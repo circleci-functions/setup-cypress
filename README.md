@@ -50,14 +50,17 @@ If `.circleci/test-suites.yml` defines `suite`, testsuite runs it as written. Ot
 
 A project that keeps its specs anywhere else, or names them differently, needs a suite of its own:
 run `circleci testsuite generate <suite> --template=cypress`, change its `discover`, and commit the
-file. Without one:
+file. Without one, the step checks the project before running testsuite:
 
 | Project | What happens |
 |---|---|
-| No `cypress/e2e` directory | The step fails: the discover command exits 1 |
-| No `*.cy.*` files under `cypress/e2e` | The step fails: testsuite discovers no tests |
-| Some specs under `cypress/e2e`, others elsewhere | Only those under `cypress/e2e` run, and the step can pass |
-| `cypress-circleci-reporter` not installed | The step fails: Cypress cannot load the reporter |
+| No `*.cy.*` specs under `cypress/e2e` | The step fails, saying to define the suite |
+| `cypress-circleci-reporter` not installed | The step fails, saying to install it or define the suite |
+| Some specs under `cypress/e2e`, others elsewhere | The step warns, naming the specs that will not run, and runs the rest |
+
+The check reads `.circleci/test-suites.yml` in `working-directory` and every directory above it up
+to the repository root. If any of them defines `suite`, the check is skipped and testsuite runs
+the suite as written.
 
 testsuite splits the specs across the job's `parallelism` by their past timings, and stores the
 results in the job's Tests tab, so the function does neither itself. The step fails if any spec
