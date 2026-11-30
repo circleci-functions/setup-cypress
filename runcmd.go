@@ -16,6 +16,7 @@ import (
 	"github.com/circleci-functions/toolkit/sdk"
 
 	"github.com/circleci-functions/setup-cypress/cypress"
+	"github.com/circleci-functions/setup-cypress/testsuite"
 )
 
 type runCmd struct {
@@ -27,12 +28,15 @@ type runCmd struct {
 }
 
 func (c *runCmd) Run(ctx context.Context, client *sdk.Client) error {
-	testsuite, err := exec.LookPath("circleci")
+	circleci, err := exec.LookPath("circleci")
 	if err != nil {
 		return errors.New("the circleci CLI is not on PATH: run this step in a CircleCI job, where it is installed with testsuite")
 	}
 	p, err := install(ctx, client, c.WorkingDirectory)
 	if err != nil {
+		return err
+	}
+	if err := c.checkDefaultSuite(p.Dir); err != nil {
 		return err
 	}
 
@@ -44,7 +48,7 @@ func (c *runCmd) Run(ctx context.Context, client *sdk.Client) error {
 
 	earlier := reports()
 
-	cmd := exec.CommandContext(ctx, testsuite, "testsuite", "run", c.Suite, "--runner=cypress") //nolint:gosec // the job's own CLI
+	cmd := exec.CommandContext(ctx, circleci, "testsuite", "run", c.Suite, "--runner=cypress") //nolint:gosec // the job's own CLI
 	cmd.Dir = p.Dir
 	cmd.Env = env
 	cmd.Stdout = os.Stdout
@@ -62,6 +66,33 @@ func (c *runCmd) Run(ctx context.Context, client *sdk.Client) error {
 		return fmt.Errorf("circleci testsuite run %q failed (exit %d)", c.Suite, exitErr.ExitCode())
 	}
 	return err
+}
+
+// maxListed caps the specs named in a warning, so a large suite does not
+// bury the rest of the step's output.
+const maxListed = 5
+
+// checkDefaultSuite fails a run that testsuite's default Cypress suite could
+// not run, before testsuite does it less plainly, and warns of specs it would
+// silently skip. A suite the project defines is its own business.
+func (c *runCmd) checkDefaultSuite(dir string) error {
+	if testsuite.Defines(dir, c.Suite) {
+		return nil
+	}
+	fit, err := testsuite.CheckDefaultCypress(dir)
+	if err != nil {
+		return fmt.Errorf("suite %q is not defined in .circleci/test-suites.yml, so testsuite would run its default Cypress suite: %w", c.Suite, err)
+	}
+	if n := len(fit.Outside); n > 0 {
+		listed := fit.Outside[:min(n, maxListed)]
+		more := ""
+		if n > maxListed {
+			more = fmt.Sprintf(" and %d more", n-maxListed)
+		}
+		fmt.Fprintf(os.Stderr, "setup-cypress: warning: suite %q is not defined in .circleci/test-suites.yml, and testsuite's default Cypress suite only runs specs under cypress/e2e, "+
+			"so %d spec(s) will not run: %s%s. Define the suite to run them.\n", c.Suite, n, strings.Join(listed, ", "), more)
+	}
+	return nil
 }
 
 // storeMedia stores the screenshots and videos Cypress saved, whether or not
