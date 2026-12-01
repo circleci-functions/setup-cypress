@@ -110,6 +110,11 @@ func newEnv(t *testing.T) *env {
 		testsuite: filepath.Join(t.TempDir(), "testsuite.log"),
 		tmp:       t.TempDir(),
 	}
+	// Laid out for testsuite's default Cypress suite, which the fake
+	// testsuite stands in for.
+	assert.NilError(t, os.MkdirAll(filepath.Join(e.project, "cypress", "e2e"), 0o750))
+	assert.NilError(t, os.WriteFile(filepath.Join(e.project, "cypress", "e2e", "home.cy.js"), nil, 0o600))
+	assert.NilError(t, os.MkdirAll(filepath.Join(e.project, "node_modules", "cypress-circleci-reporter"), 0o750))
 	pkg := filepath.Join(e.project, "node_modules", "cypress")
 	bin := filepath.Join(e.project, "node_modules", ".bin")
 	assert.NilError(t, os.MkdirAll(pkg, 0o750))
