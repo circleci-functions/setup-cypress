@@ -14,12 +14,12 @@ parameters:
 executors:
   go:
     docker:
-      - image: cimg/go:1.26
+      - image: cimg/go:1.27
   # The acceptance tests need Node.js, and the libraries and Xvfb Cypress
   # verifies its binary with.
   go-browsers:
     docker:
-      - image: cimg/go:1.26-browsers
+      - image: cimg/go:1.27-browsers
   # The smoke jobs run the packaged binary and suite, so they need Node.js and
   # Cypress's system dependencies but no Go.
   node:
