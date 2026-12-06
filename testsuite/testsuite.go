@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // The default Cypress suite runs `find ./cypress/e2e -type f -name '*.cy.*'`
